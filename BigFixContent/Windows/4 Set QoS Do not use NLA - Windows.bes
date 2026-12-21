@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
+	<Task>
+		<Title>Set QoS Do not use NLA - Windows</Title>
+		<Description><![CDATA[<P>Sets <CODE>HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\QoS\Do not use NLA = "1"</CODE> (string).</P>
+<P>Without this value, Windows may not apply Policy-based QoS DSCP marking on computers that are not joined to a domain. Use it with the &quot;Set DSCP 46 for Sunshine via Local GPO - Windows&quot; and &quot;Set DSCP 46 for Moonlight via Local GPO - Windows&quot; tasks.</P>
+<P>This is a plain registry value, not a Group Policy setting.</P>]]></Description>
+		<Relevance>windows of operating system</Relevance>
+		<Relevance><![CDATA[not exists values "Do not use NLA" whose(it as string = "1") of keys "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Tcpip\QoS" of native registry]]></Relevance>
+		<Category>Configuration</Category>
+		<DownloadSize>0</DownloadSize>
+		<Source>Internal</Source>
+		<SourceID>jgstew</SourceID>
+		<SourceReleaseDate>2026-12-21</SourceReleaseDate>
+		<SourceSeverity></SourceSeverity>
+		<CVENames></CVENames>
+		<SANSID></SANSID>
+		<MIMEField>
+			<Name>x-fixlet-modification-time</Name>
+			<Value>Mon, 21 Dec 2026 12:00:00 +0000</Value>
+		</MIMEField>
+		<Domain>BESC</Domain>
+		<DefaultAction ID="Action1">
+			<Description>
+				<PreLink>Click </PreLink>
+				<Link>here</Link>
+				<PostLink> to deploy this action.</PostLink>
+			</Description>
+			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell"><![CDATA[// Allow Policy-based QoS DSCP marking on computers not joined to a domain
+regset64 "[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Tcpip\QoS]" "Do not use NLA"="1"
+]]></ActionScript>
+			<SuccessCriteria Option="OriginalRelevance"></SuccessCriteria>
+		</DefaultAction>
+	</Task>
+</BES>

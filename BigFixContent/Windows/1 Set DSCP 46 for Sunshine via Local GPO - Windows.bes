@@ -4,11 +4,11 @@
 		<Title>Set DSCP 46 for Sunshine via Local GPO - Windows</Title>
 		<Description><![CDATA[<P>Creates a Policy-based QoS policy in the Local Group Policy (Computer Configuration) that marks all traffic from <B>sunshine.exe</B> with DSCP value <B>46</B> (Expedited Forwarding), the usual highest-priority marking for real-time media.</P>
 <P>The action downloads Microsoft's LGPO utility, applies the policy with <CODE>LGPO.exe /t</CODE>, and refreshes computer Group Policy.</P>
-<P>It also sets <CODE>HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\QoS\Do not use NLA = "1"</CODE>, which lets Windows apply QoS DSCP marking on computers that are not joined to a domain.</P>
+<P>On computers not joined to a domain, Windows may not apply this DSCP marking unless the separate task &quot;Set QoS Do not use NLA - Windows&quot; is also applied.</P>
 <P>Note: DSCP marks only help if the network equipment (router / switches) honours them.</P>]]></Description>
 		<Relevance>windows of operating system</Relevance>
 		<Relevance><![CDATA[exists files "sunshine.exe" of folders "C:\Program Files\Sunshine"]]></Relevance>
-		<Relevance><![CDATA[not exists keys "HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\QoS\Sunshine DSCP 46" whose(exists values "DSCP Value" whose(it as string = "46") of it AND exists values "Application Name" whose(it as string as lowercase = "sunshine.exe") of it) of native registry OR not exists values "Do not use NLA" whose(it as string = "1") of keys "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Tcpip\QoS" of native registry]]></Relevance>
+		<Relevance><![CDATA[not exists keys "HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\QoS\Sunshine DSCP 46" whose(exists values "DSCP Value" whose(it as string = "46") of it AND exists values "Application Name" whose(it as string as lowercase = "sunshine.exe") of it) of native registry]]></Relevance>
 		<Category>Configuration</Category>
 		<DownloadSize>531635</DownloadSize>
 		<Source>Internal</Source>
@@ -138,9 +138,6 @@ delete __Download\registry.pol.txt
 copy __createfile __Download\registry.pol.txt
 waithidden C:\Windows\Temp\LGPO.exe /t __Download\registry.pol.txt
 continue if {exit code of action = 0}
-
-// Not a GPO setting: allow QoS DSCP marking on computers not joined to a domain
-regset64 "[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Tcpip\QoS]" "Do not use NLA"="1"
 
 // refresh computer group policy
 waithidden CMD /C echo n | gpupdate /target:computer /wait:60
