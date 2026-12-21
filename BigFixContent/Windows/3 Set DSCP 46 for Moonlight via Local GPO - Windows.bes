@@ -141,6 +141,9 @@ continue if {exit code of action = 0}
 
 // refresh computer group policy
 waithidden CMD /C echo n | gpupdate /target:computer /wait:60
+
+// report the action as pending restart until the computer restarts
+action requires restart
 ]]></ActionScript>
 			<SuccessCriteria Option="OriginalRelevance"></SuccessCriteria>
 		</DefaultAction>
