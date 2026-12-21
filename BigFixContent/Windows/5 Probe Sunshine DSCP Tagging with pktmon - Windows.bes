@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
+	<Task>
+		<Title>Probe Sunshine DSCP Tagging with pktmon - Windows</Title>
+		<Description><![CDATA[<P>Captures packets sent from <B>sunshine.exe</B>'s UDP ports and listening TCP ports for 45 seconds (set with the CaptureSeconds parameter, 1-600) with the built-in Windows Packet Monitor (<CODE>pktmon</CODE>), and records which DSCP values were seen to <CODE>C:\ProgramData\DSCPProbe\sunshine_dscp.txt</CODE>. The &quot;Moonlight Game Streaming - Windows&quot; analysis reports that file.</P>
+<P>Run it <B>while a stream is active</B>, or, to check only the Local GPO QoS policy, request Sunshine's web UI from <B>another device</B> during the capture (for example <CODE>curl -sk https://&lt;sunshine-ip&gt;:47990/ -o /dev/null</CODE>); traffic from the Sunshine computer itself never reaches the network adapter. Otherwise Sunshine sends nothing and the result says no packets were captured. Sunshine's own qWAVE tagging applies only to stream traffic. Expected values: <B>46</B> if the &quot;Set DSCP 46 for Sunshine via Local GPO&quot; policy applies, <B>40</B> (video) and <B>56</B> (audio) if only Sunshine's own qWAVE tagging applies, <B>0</B> if nothing tags it.</P>
+<P>It also searches the whole System event log for the Tcpip QoS events 16509-16512 (16512: QoS policies apply to all interfaces, i.e. &quot;Do not use NLA&quot; is in effect; 16509-16511: whether applications may set their own DSCP values) and records whether any were found, with each event ID's count and latest time, to <CODE>C:\ProgramData\DSCPProbe\qos_events.txt</CODE>. This part runs even when no stream is active.</P>
+<P>No downloads. Uses PowerShell and pktmon (with etl2pcap, Windows 10 2004 / Windows Server 2022 or later). pktmon is a single system-wide capture, so this stops any other pktmon capture running at the time.</P>]]></Description>
+		<Relevance>windows of operating system</Relevance>
+		<Relevance><![CDATA[exists running applications whose (name of it as lowercase = "sunshine.exe")]]></Relevance>
+		<Relevance><![CDATA[exists files "pktmon.exe" whose (version of it >= "10.0.19041") of native system folder]]></Relevance>
+		<Category>Diagnostics</Category>
+		<DownloadSize>0</DownloadSize>
+		<Source>Internal</Source>
+		<SourceID>jgstew</SourceID>
+		<SourceReleaseDate>2026-12-21</SourceReleaseDate>
+		<SourceSeverity></SourceSeverity>
+		<CVENames></CVENames>
+		<SANSID></SANSID>
+		<MIMEField>
+			<Name>x-fixlet-modification-time</Name>
+			<Value>Mon, 21 Dec 2026 12:00:00 +0000</Value>
+		</MIMEField>
+		<Domain>BESC</Domain>
+		<DefaultAction ID="Action1">
+			<Description>
+				<PreLink>Click </PreLink>
+				<Link>here</Link>
+				<PostLink> to deploy this action.</PostLink>
+			</Description>
+			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell"><![CDATA[// Disable wow64 redirection on x64 OSes so the native pktmon and PowerShell are used
+action uses wow64 redirection {not x64 of operating system}
+
+// Capture length in seconds (policy actions use the default)
+action parameter query "CaptureSeconds" with description "Seconds to capture Sunshine traffic (1-600)" and with default value "45"
+continue if {exists (parameter "CaptureSeconds" as integer) whose (it >= 1 AND it <= 600)}
+
+// PowerShell probe: literal braces are doubled because ActionScript substitutes {relevance}
+delete __createfile
+createfile until _END_OF_FILE_
+# DSCP probe: capture packets sent from a process's UDP ports and listening TCP
+# ports with the built-in pktmon, and report which DSCP values were seen. No downloads; needs admin,
+# PowerShell 5.1+, and pktmon with etl2pcap (Windows 10 2004 / Server 2022+).
+# Only meaningful while the process is actually sending: during a stream, or
+# (TCP only) while another device requests e.g. https://<host>:47990/ during the
+# capture. Traffic from this same computer never reaches the adapter.
+# Also searches the whole System event log for the Tcpip QoS events 16509-16512
+# and records whether any were found, and when, to a second file.
+param(
+    [string]$Process = 'sunshine',
+    [int[]]$Ports,
+    [ValidateRange(1, 600)][int]$Seconds = 45,
+    [string]$Out = "$env:ProgramData\DSCPProbe\sunshine_dscp.txt",
+    [string]$EventsOut = "$env:ProgramData\DSCPProbe\qos_events.txt"
+)
+$ErrorActionPreference = 'Stop'
+
+# Run pktmon with its output discarded; PowerShell 5.1 would otherwise turn its
+# stderr messages into terminating errors. Returns the exit code.
+function Invoke-Pktmon {{
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    & pktmon.exe @args *> $null
+    $rc = $LASTEXITCODE; $ErrorActionPreference = $old
+    return $rc
+}
+
+function Get-UtcStamp([datetime]$Time = (Get-Date)) {{ $Time.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+
+function Write-Line([string]$Path, [string]$Message) {{
+    New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+    "$(Get-UtcStamp) | $Message" | Set-Content -Path $Path -Encoding ASCII
+    Write-Output $Message
+}
+
+function Write-Result([string]$Message) {{ Write-Line $Out $Message }
+
+# Whole System log: Tcpip QoS events 16509-16512 (16512 = QoS policies apply to all
+# interfaces, i.e. "Do not use NLA"; 16509-16511 = application DSCP override).
+# Get-WinEvent filters in the event log service, so this is fast even on a big log.
+function Write-QosEvents {{
+    try {{
+        $found = @(Get-WinEvent -FilterHashtable @{{ LogName = 'System'; Id = 16509, 16510, 16511, 16512 } -ErrorAction SilentlyContinue |
+                   Where-Object {{ $_.ProviderName -match 'tcpip' })
+        if ($found.Count -gt 0) {{
+            $summary = ($found | Group-Object Id | Sort-Object Name | ForEach-Object {{
+                $latest = ($_.Group | Sort-Object TimeCreated -Descending | Select-Object -First 1).TimeCreated
+                "$($_.Name) x$($_.Count) latest $(Get-UtcStamp $latest)"
+            }) -join '; '
+            Write-Line $EventsOut "found | $summary"
+        } else {{
+            Write-Line $EventsOut 'not found | no Tcpip events 16509-16512 in the System log'
+        }
+    } catch {{
+        Write-Line $EventsOut ('error | ' + $_.Exception.Message)
+    }
+}
+
+Write-QosEvents
+
+try {{
+    if (-not (Get-Command pktmon.exe -ErrorAction SilentlyContinue)) {{ Write-Result 'pktmon not available'; exit 0 }
+
+    if (-not $Ports) {{
+        $procs = @(Get-Process -Name $Process -ErrorAction SilentlyContinue)
+        if (-not $procs) {{ Write-Result "$Process not running"; exit 0 }
+        $udp = @(Get-NetUDPEndpoint -OwningProcess $procs.Id -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort)
+        $tcp = @(Get-NetTCPConnection -OwningProcess $procs.Id -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort)
+        $Ports = @($udp + $tcp | Sort-Object -Unique)
+        if (-not $Ports) {{ Write-Result "$Process has no UDP or listening TCP ports"; exit 0 }
+    }
+
+    $tmp  = Join-Path $env:TEMP 'DSCPProbe'
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    $etl  = Join-Path $tmp 'probe.etl'
+    $pcap = Join-Path $tmp 'probe.pcapng'
+    Remove-Item $etl, $pcap -ErrorAction SilentlyContinue
+
+    # capture only the process's ports, only at the network adapters
+    Invoke-Pktmon filter remove | Out-Null
+    foreach ($p in $Ports) {{ Invoke-Pktmon filter add "DSCPProbe$p" -p $p | Out-Null }
+    if ((Invoke-Pktmon start --capture --comp nics --pkt-size 128 --file-name $etl) -ne 0) {{ throw 'pktmon start failed (already running?)' }
+    Start-Sleep -Seconds $Seconds
+    Invoke-Pktmon stop | Out-Null
+    Invoke-Pktmon filter remove | Out-Null
+    if ((Invoke-Pktmon etl2pcap $etl --out $pcap) -ne 0) {{ throw 'pktmon etl2pcap failed' }
+
+    # Walk the pcapng Enhanced Packet Blocks (type 6) and read the DSCP of each
+    # IPv4/IPv6 TCP or UDP packet whose SOURCE port is one of the process's ports.
+    $b = [IO.File]::ReadAllBytes($pcap)
+    $portSet = @{{}; foreach ($p in $Ports) {{ $portSet[[int]$p] = $true }
+    $counts = @{{}; $total = 0; $i = 0
+    while ($i + 12 -le $b.Length) {{
+        $type = [BitConverter]::ToUInt32($b, $i)
+        $len  = [BitConverter]::ToUInt32($b, $i + 4)
+        if ($len -lt 12) {{ break }
+        if ($type -eq 6 -and $i + 28 -le $b.Length) {{
+            $cap = [BitConverter]::ToUInt32($b, $i + 20)
+            $d = $i + 28; $end = $d + $cap
+            $e = $d + 12
+            $et = ([int]$b[$e] -shl 8) -bor $b[$e + 1]
+            if ($et -eq 0x8100) {{ $e += 4; $et = ([int]$b[$e] -shl 8) -bor $b[$e + 1] }   # VLAN tag
+            $ip = $e + 2; $dscp = $null; $proto = $null; $l4 = 0
+            if ($et -eq 0x0800 -and $ip + 20 -le $end) {{
+                $dscp = $b[$ip + 1] -shr 2; $proto = $b[$ip + 9]; $l4 = $ip + ($b[$ip] -band 0x0F) * 4
+            } elseif ($et -eq 0x86DD -and $ip + 40 -le $end) {{
+                $dscp = ((([int]$b[$ip] -band 0x0F) -shl 4) -bor ($b[$ip + 1] -shr 4)) -shr 2
+                $proto = $b[$ip + 6]; $l4 = $ip + 40
+            }
+            if ($null -ne $dscp -and ($proto -eq 17 -or $proto -eq 6) -and $l4 + 2 -le $end) {{
+                $src = ([int]$b[$l4] -shl 8) -bor $b[$l4 + 1]
+                if ($portSet.ContainsKey($src)) {{ $total++; $counts[[int]$dscp] = 1 + [int]$counts[[int]$dscp] }
+            }
+        }
+        $i += $len
+    }
+    Remove-Item $etl, $pcap -ErrorAction SilentlyContinue
+
+    if ($total -eq 0) {{
+        Write-Result ("no packets sent from ports " + ($Ports -join ',') + " in ${{Seconds}s (not streaming?)")
+    } else {{
+        $summary = ($counts.Keys | Sort-Object {{ -$counts[$_] } | ForEach-Object {{ "DSCP $_=$($counts[$_])" }) -join ', '
+        Write-Result ("packets=$total; $summary; ports=" + ($Ports -join ','))
+    }
+}
+catch {{
+    Invoke-Pktmon stop | Out-Null
+    Invoke-Pktmon filter remove | Out-Null
+    Write-Result ("error: " + $_.Exception.Message)
+}
+_END_OF_FILE_
+
+delete dscp_probe.ps1
+move __createfile dscp_probe.ps1
+
+waithidden powershell -NoProfile -ExecutionPolicy Bypass -File dscp_probe.ps1 -Seconds {parameter "CaptureSeconds"}
+
+delete dscp_probe.ps1
+]]></ActionScript>
+			<SuccessCriteria Option="RunToCompletion"></SuccessCriteria>
+		</DefaultAction>
+	</Task>
+</BES>
