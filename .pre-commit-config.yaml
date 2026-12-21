@@ -9,6 +9,11 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
     hooks:
+      # check-yaml ensures YAML files (this one, workflows) parse.
+      - id: check-yaml
+      # keep large binaries out of the site; they belong in a prefetch:
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
       # check-case-conflict ensures no case conflicts in filenames.
       - id: check-case-conflict
       # the root server may clone the site on Windows:
@@ -17,12 +22,39 @@ repos:
       - id: check-merge-conflict
       # check-xml ensures XML files are well-formed.
       - id: check-xml
+      # end-of-file-fixer ensures files end with a newline.
+      - id: end-of-file-fixer
+        # schemas are vendored as published:
+        exclude: \.xsd$
+      - id: trailing-whitespace
+        # two trailing spaces are a Markdown line break:
+        args: [--markdown-linebreak-ext=md]
+        exclude: \.xsd$
+      # never commit a private key:
+      - id: detect-private-key
+
+  # https://github.com/jgstew/pre-commit-jgstew
+  - repo: https://github.com/jgstew/pre-commit-jgstew
+    rev: a04f4ccc5f9af2d1cda1dd5c519bb3888439648b  # frozen: v2.3.0
+    hooks:
+      - id: fix-files-to-ascii
+        # manual: non-ASCII can be legitimate in BES content (console exports)
+        stages: [manual]
+        # Markdown keeps its typography; .reg exports are UTF-16:
+        exclude: \.(md|reg)$
+
+  # validates .github/workflows/*.yaml against the GitHub Actions schema:
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: d1da4c0f8c655437c971dd11256394e34b4dbedd  # frozen: 0.40.0
+    hooks:
+      - id: check-github-workflows
+        args: ["--verbose"]
 
   # https://github.com/jgstew/pre-commit-bigfix
   # bes-schema-validate also covers the site's own site.xml, siteConfig.xml,
   # Fixlets/digest.xml and Signatures/*.xml (since v1.12.0), and .ojo dashboards.
   - repo: https://github.com/jgstew/pre-commit-bigfix
-    rev: e2be9a8e47a2e9862c1f34a63b9a9467d6e79516  # frozen: v1.13.0
+    rev: 9d4148c4e9adfd3cbab9138d6c431bc64f97eec1  # frozen: v2.8.0
     hooks:
       # ---- MANDATORY CHECKS FOR BES REPO SITE:
       # (bes-siterepo-validate-layout is also mandatory; it is at the end.)
@@ -43,6 +75,13 @@ repos:
       # Validate BES actionscripts for prefetch correctness.
       - id: bes-actionscript-validate-prefetch
       #   # args: [--auto-fix-network, "yes"]
+      # Score content risk (unhashed downloads, encoded payloads, secrets...)
+      # for careful review; fails a file at or over a score of 50.
+      - id: bes-content-score-risk
+      # Round-trip .bes -> FXF -> .bes as the root server's gather would.
+      - id: bes-gather-check
+      # Lint BigFix Inventory signatures (Signatures/*.xml), if any.
+      - id: bes-signature-lint
       # ---- MANDATORY, AND LAST: it can rename .bes files, which hooks
       # after it in the same run would no longer find.
       # Check the site layout, numeric-ID file names and path length.

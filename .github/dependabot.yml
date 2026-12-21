@@ -1,0 +1,35 @@
+---
+# Dependency-update pull requests for this site's tooling (not its content).
+#
+# Requires Dependabot to be enabled for the repository - this file is inert,
+# not an error, if it is not. Check Security > Dependabot settings.
+#
+# The 7-day cooldown is the point, not a courtesy: a release published minutes
+# ago is the likeliest to be a compromised one. GitHub supports cooldown
+# default-days for both ecosystems below (checked against GitHub's docs on
+# 2026-12-21).
+version: 2
+updates:
+  # Updates the SHA-pinned actions in .github/workflows/ and their
+  # version comments.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+
+  # Updates each hook's `rev:` in .pre-commit-config.yaml; SHA-pinned revs
+  # get their `# frozen: vX` comment updated too.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
