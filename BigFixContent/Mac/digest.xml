@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Digest for Mac content: fixlets in this folder are only evaluated when this
+ relevance is true. The OS does not change, so re-check it once a day.
+ ChildEvaluationPeriod is omitted so child fixlets evaluate at the normal rate.
+-->
+<Digest>
+  <Relevance>
+    <![CDATA[ mac of operating system ]]>
+  </Relevance>
+  <DigestRelevanceEvaluationPeriod>P1D</DigestRelevanceEvaluationPeriod>
+</Digest>

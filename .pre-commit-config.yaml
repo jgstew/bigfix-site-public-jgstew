@@ -34,14 +34,14 @@ repos:
       # Check BES files for some things that would break a repo site and more.
       - id: bes-conventions-check
       # the following are optional additional checks:
-      # # Lint BES relevance expressions for potential issues.
-      # - id: bes-relevance-lint
-      # # Lint BES actionscripts for potential issues.
-      # - id: bes-actionscript-lint-schclass
-      # # Validate BES actionscripts for correctness.
-      # - id: bes-actionscript-validate-script
-      # # Validate BES actionscripts for prefetch correctness.
-      # - id: bes-actionscript-validate-prefetch
+      # Lint BES relevance expressions for potential issues.
+      - id: bes-relevance-lint
+      # Lint BES actionscripts for potential issues.
+      - id: bes-actionscript-lint-schclass
+      # Validate BES actionscripts for correctness.
+      - id: bes-actionscript-validate-script
+      # Validate BES actionscripts for prefetch correctness.
+      - id: bes-actionscript-validate-prefetch
       #   # args: [--auto-fix-network, "yes"]
       # ---- MANDATORY, AND LAST: it can rename .bes files, which hooks
       # after it in the same run would no longer find.
