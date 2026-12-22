@@ -175,7 +175,13 @@ move __createfile dscp_probe.ps1
 waithidden powershell -NoProfile -ExecutionPolicy Bypass -File dscp_probe.ps1 -Seconds {parameter "CaptureSeconds"}
 
 delete dscp_probe.ps1
-]]></ActionScript>
+
+// force update of analysis result:
+notify client ForceRefresh
+
+// Speed up next client eval one time only:
+setting "_BESClient_Resource_StartupNormalSpeed"="1" on "{ now }" for client
+// End]]></ActionScript>
 			<SuccessCriteria Option="RunToCompletion"></SuccessCriteria>
 		</DefaultAction>
 	</Task>
