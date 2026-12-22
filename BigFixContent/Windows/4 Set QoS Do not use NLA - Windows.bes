@@ -3,7 +3,7 @@
 	<Task>
 		<Title>Set QoS Do not use NLA - Windows</Title>
 		<Description><![CDATA[<P>Sets <CODE>HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\QoS\Do not use NLA = "1"</CODE> (string).</P>
-<P>Without this value, Windows may not apply Policy-based QoS DSCP marking on computers that are not joined to a domain. Use it with the &quot;Set DSCP 46 for Sunshine via Local GPO - Windows&quot; and &quot;Set DSCP 46 for Moonlight via Local GPO - Windows&quot; tasks.</P>
+<P>Without this value, Windows may not apply Policy-based QoS DSCP marking on computers that are not joined to a domain. It may not be needed, so test without it first; it affects Policy-based QoS policies such as the one from &quot;Set DSCP 46 for curl.exe via Local GPO - Windows&quot; in the bigfix-content repo.</P>
 <P>This is a plain registry value, not a Group Policy setting.</P>]]></Description>
 		<Relevance>windows of operating system</Relevance>
 		<Relevance><![CDATA[not exists values "Do not use NLA" whose(it as string = "1") of keys "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Tcpip\QoS" of native registry]]></Relevance>
